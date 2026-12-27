@@ -24,12 +24,15 @@ import {
   MessageSquare,
   Moon,
   Phone,
+  RefreshCw,
   Search,
+  Send,
   Sun,
   Trash2,
   Users,
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { getClientDeviceDetails, sendToGoogleSheet } from '../lib/sheetsSync';
 import { OWNER } from '../data/portfolioData';
 
 interface UserRow {
@@ -74,30 +77,115 @@ interface AdminDashboardPageProps {
   onSignOut: () => void;
 }
 
-const APPS_SCRIPT_CODE = `function doPost(e) {
-  var data = JSON.parse(e.postData.contents);
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheetName = data.event === 'message' ? 'Messages' : 'Logins';
-  var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
+const TRACKER_SHEET_URL =
+  'https://docs.google.com/spreadsheets/d/1GR3MgVL4LjAQlpLwr-KeWAFcgP2yhvVNAzzdjkP2c6Y/edit';
+
+const APPS_SCRIPT_CODE = `// Bound to: tejs-portfolio-tracker (tej's portfolio live database)
+var SHEET_ID = '1GR3MgVL4LjAQlpLwr-KeWAFcgP2yhvVNAzzdjkP2c6Y';
+var ADMIN_EMAIL = 'tejvg24@gmail.com';
+
+function getOrCreateTab(ss, name, headers, color) {
+  var sheet = ss.getSheetByName(name) || ss.insertSheet(name);
   if (sheet.getLastRow() === 0) {
-    if (sheetName === 'Messages') {
-      sheet.appendRow(['Time (IST)', 'Name', 'Email', 'Subject', 'Message']);
+    sheet.appendRow(headers);
+    var hdr = sheet.getRange(1, 1, 1, headers.length);
+    hdr.setFontWeight('bold').setBackground(color).setFontColor('#ffffff');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function doPost(e) {
+  var data = JSON.parse(e.postData.contents || '{}');
+  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var time = data.timestampIst || new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+  var ev = data.event || 'login';
+
+  // 1) Upsert unique visitor in Users tab
+  var usersSheet = getOrCreateTab(
+    ss,
+    'Users',
+    ['Name', 'Email', 'Phone', 'Location', 'Login Count', 'Last Device', 'OS', 'Browser', 'Screen', 'Language', 'Timezone', 'Source', 'Last Seen (IST)', 'UID'],
+    '#0f172a'
+  );
+  if (ev === 'login' || ev === 'profile_update') {
+    var vals = usersSheet.getDataRange().getValues();
+    var rowIdx = -1;
+    for (var i = 1; i < vals.length; i++) {
+      if (String(vals[i][1]).toLowerCase() === String(data.email || '').toLowerCase()) {
+        rowIdx = i + 1;
+        break;
+      }
+    }
+    var userRow = [
+      data.name || '-', data.email || '-', data.phone || '-', data.location || '-',
+      data.loginCount || 1, data.device || '-', data.os || '-', data.browser || '-',
+      data.screen || '-', data.language || '-', data.timezone || '-', data.source || '-',
+      time, data.uid || '-'
+    ];
+    if (rowIdx > 0) {
+      usersSheet.getRange(rowIdx, 1, 1, userRow.length).setValues([userRow]);
     } else {
-      sheet.appendRow(['Time (IST)', 'Name', 'Email', 'Phone', 'Location', 'Device']);
+      usersSheet.appendRow(userRow);
     }
   }
-  var time = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
-  if (sheetName === 'Messages') {
-    sheet.appendRow([time, data.name, data.email, data.subject, data.message]);
-    MailApp.sendEmail('tejvg24@gmail.com', '[Portfolio Msg] ' + data.subject,
-      'Name: ' + data.name + '\\nEmail: ' + data.email + '\\nTime: ' + time + '\\n\\n' + data.message);
-  } else {
-    sheet.appendRow([time, data.name, data.email, data.phone || '-', data.location || '-', data.device || '-']);
-    MailApp.sendEmail('tejvg24@gmail.com', '[Portfolio Login] ' + data.name,
-      'New user logged into tej\\'s portfolio!\\nName: ' + data.name + '\\nEmail: ' + data.email +
-      '\\nPhone: ' + (data.phone || '-') + '\\nLocation: ' + (data.location || '-') +
-      '\\nDevice: ' + (data.device || '-') + '\\nTime: ' + time);
+
+  // 2) Append full event log in Login History tab
+  if (ev === 'login') {
+    var logSheet = getOrCreateTab(
+      ss,
+      'Login History',
+      ['Time (IST)', 'Name', 'Email', 'Phone', 'Location', 'Login #', 'Device', 'OS', 'Browser', 'Screen', 'Language', 'Timezone', 'Source', 'User Agent', 'UID'],
+      '#0284c7'
+    );
+    logSheet.appendRow([
+      time, data.name || '-', data.email || '-', data.phone || '-', data.location || '-',
+      data.loginCount || 1, data.device || '-', data.os || '-', data.browser || '-',
+      data.screen || '-', data.language || '-', data.timezone || '-', data.source || '-',
+      data.userAgent || '-', data.uid || '-'
+    ]);
+    if (!data.skipEmail) {
+      MailApp.sendEmail(
+        ADMIN_EMAIL,
+        "[tej's portfolio Login] " + (data.name || 'Visitor'),
+        'New user logged in!\\n\\n' +
+        'Name: ' + (data.name || '-') + '\\n' +
+        'Email: ' + (data.email || '-') + '\\n' +
+        'Phone: ' + (data.phone || '-') + '\\n' +
+        'Location: ' + (data.location || '-') + '\\n' +
+        'Login Count: ' + (data.loginCount || 1) + '\\n' +
+        'Device: ' + (data.device || '-') + '\\n' +
+        'Screen: ' + (data.screen || '-') + '\\n' +
+        'Language: ' + (data.language || '-') + '\\n' +
+        'Timezone: ' + (data.timezone || '-') + '\\n' +
+        'Source: ' + (data.source || '-') + '\\n' +
+        'Time (IST): ' + time
+      );
+    }
   }
+
+  // 3) Append contact messages in Messages tab
+  if (ev === 'message') {
+    var msgSheet = getOrCreateTab(
+      ss,
+      'Messages',
+      ['Time (IST)', 'Sender Name', 'Email', 'Subject', 'Message', 'Device', 'Source', 'UID'],
+      '#059669'
+    );
+    msgSheet.appendRow([
+      time, data.name || '-', data.email || '-', data.subject || '-',
+      data.message || '-', data.device || '-', data.source || '-', data.uid || '-'
+    ]);
+    if (!data.skipEmail) {
+      MailApp.sendEmail(
+        ADMIN_EMAIL,
+        "[tej's portfolio Message] " + (data.subject || 'New Inquiry'),
+        'From: ' + (data.name || '-') + ' (' + (data.email || '-') + ')\\n' +
+        'Time (IST): ' + time + '\\n\\n' + (data.message || '')
+      );
+    }
+  }
+
   return ContentService.createTextOutput(JSON.stringify({ ok: true }))
     .setMimeType(ContentService.MimeType.JSON);
 }`;
@@ -395,6 +483,108 @@ export function AdminDashboardPage({
     } catch {
       // Clipboard blocked
     }
+  };
+
+  const [syncingAll, setSyncingAll] = useState(false);
+
+  const testSheetConnection = async () => {
+    const trimmed = webhookUrl.trim();
+    if (!/^https:\/\/script\.google\.com\/.+/.test(trimmed)) {
+      setBanner('Save a valid https://script.google.com/... Web App URL first.');
+      return;
+    }
+    setSyncingAll(true);
+    const info = getClientDeviceDetails();
+    const res = await sendToGoogleSheet(
+      {
+        event: 'login',
+        uid: 'test-connection',
+        name: 'Connection Test',
+        email: OWNER.email,
+        phone: OWNER.phone,
+        location: OWNER.address,
+        loginCount: 1,
+        device: info.deviceSummary,
+        os: info.os,
+        browser: info.browser,
+        screen: info.screen,
+        language: info.language,
+        timezone: info.timezone,
+        userAgent: info.ua,
+        source: 'Admin Test Button',
+        timestampIst: info.timestampIst,
+      },
+      trimmed,
+    );
+    setSyncingAll(false);
+    setBanner(
+      res.ok
+        ? 'Test row sent! Check your Google Sheet (Users & Login History tabs) and inbox.'
+        : 'Could not reach the Google Sheet URL — double-check deployment access is set to "Anyone".',
+    );
+  };
+
+  const syncAllToGoogleSheet = async () => {
+    const trimmed = webhookUrl.trim();
+    if (!/^https:\/\/script\.google\.com\/.+/.test(trimmed)) {
+      setBanner('Save a valid https://script.google.com/... Web App URL first.');
+      return;
+    }
+    setSyncingAll(true);
+    let sent = 0;
+    for (const u of users) {
+      await sendToGoogleSheet(
+        {
+          event: 'profile_update',
+          uid: u.uid,
+          name: u.displayName,
+          email: u.email,
+          phone: u.phone || '-',
+          location: u.location || '-',
+          loginCount: u.loginCount,
+          source: 'Bulk Sync',
+          timestampIst: formatIST(u.lastSeenAt),
+        },
+        trimmed,
+      );
+      sent++;
+    }
+    for (const l of logins.slice(0, 50)) {
+      await sendToGoogleSheet(
+        {
+          event: 'login',
+          uid: l.ownerId,
+          name: l.displayName,
+          email: l.email,
+          phone: l.phone || '-',
+          location: l.location || '-',
+          device: summarizeDevice(l.userAgent),
+          userAgent: l.userAgent,
+          source: 'Bulk Sync',
+          timestampIst: formatIST(l.loggedInAt),
+        },
+        trimmed,
+      );
+      sent++;
+    }
+    for (const m of messages.slice(0, 50)) {
+      await sendToGoogleSheet(
+        {
+          event: 'message',
+          uid: m.ownerId,
+          name: m.senderName,
+          email: m.senderEmail,
+          subject: m.subject,
+          message: m.message,
+          source: 'Bulk Sync',
+          timestampIst: formatIST(m.createdAt),
+        },
+        trimmed,
+      );
+      sent++;
+    }
+    setSyncingAll(false);
+    setBanner(`Synced ${sent} records (${users.length} users, ${Math.min(50, logins.length)} logins, ${Math.min(50, messages.length)} messages) to your Google Sheet!`);
   };
 
   const needle = search.trim().toLowerCase();
@@ -759,11 +949,26 @@ export function AdminDashboardPage({
 
           {tab === 'sheets' && (
             <div className="p-6 sm:p-8">
-              <h3 className="text-lg font-extrabold">
-                Connect Google Sheets + Instant Gmail Log Reports ({OWNER.email})
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-lg font-extrabold">
+                  Direct Google Sheets Live Sync + Gmail Log Reports
+                </h3>
+                <a
+                  href={TRACKER_SHEET_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="cursor-interactive inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-500 dark:text-emerald-300"
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  <span>Open Live Google Sheet</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
               <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[var(--text-muted)]">
-                Your live backup folder &amp; starter sheet are already created in your{' '}
+                Every user login, profile update, and contact message automatically sends
+                full details (Name, Email, Phone, Location, Login Count, Device, OS,
+                Browser, Screen, Language, Timezone, Source &amp; IST Time) directly into
+                your{' '}
                 <a
                   href={driveFolderUrl}
                   target="_blank"
@@ -771,18 +976,27 @@ export function AdminDashboardPage({
                   className="font-bold text-sky-400 underline"
                 >
                   Google Drive Backups Folder
-                </a>
-                . To automatically append a live row to Google Sheets and email{' '}
-                <strong>{OWNER.email}</strong> on every single user login and message:
+                </a>{' '}
+                sheet — with 3 auto-formatted tabs: <strong>Users</strong>,{' '}
+                <strong>Login History</strong>, and <strong>Messages</strong>.
               </p>
 
               <ol className="mt-4 list-decimal space-y-1.5 pl-5 text-xs text-[var(--text-main)]">
                 <li>
-                  Open the starter Google Sheet inside your Drive folder → click{' '}
+                  Click <strong>Open Live Google Sheet</strong> above → go to{' '}
                   <strong>Extensions → Apps Script</strong>.
                 </li>
-                <li>Paste the code below and click <strong>Deploy → New deployment → Web app</strong> (Execute as: <em>Me</em>, Access: <em>Anyone</em>).</li>
-                <li>Copy the Web App URL (`https://script.google.com/macros/s/.../exec`) and save it here:</li>
+                <li>
+                  Replace the editor code with the script below → click{' '}
+                  <strong>Deploy → New deployment → Web app</strong> (Execute as:{' '}
+                  <em>Me</em>, Who has access: <em>Anyone</em>).
+                </li>
+                <li>
+                  Copy the Web App URL (<code>https://script.google.com/macros/s/.../exec</code>),
+                  save it below, and click <strong>Test</strong> or{' '}
+                  <strong>Sync All Existing</strong>! (Share the URL with me anytime so I
+                  can also enable 24/7 server-side sync on Cloud Run &amp; GitHub Pages.)
+                </li>
               </ol>
 
               <div className="mt-4 flex flex-col gap-2 sm:flex-row">
@@ -799,7 +1013,28 @@ export function AdminDashboardPage({
                   disabled={savingWebhook}
                   className="cursor-interactive h-11 rounded-xl bg-gradient-to-r from-emerald-500 to-sky-500 px-5 text-xs font-extrabold text-white disabled:opacity-60"
                 >
-                  {savingWebhook ? 'Saving...' : 'Save Webhook URL'}
+                  {savingWebhook ? 'Saving...' : 'Save URL'}
+                </button>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void testSheetConnection()}
+                  disabled={syncingAll || !webhookUrl.trim()}
+                  className="cursor-interactive inline-flex h-10 items-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/15 px-4 text-xs font-bold text-sky-500 disabled:opacity-50 dark:text-sky-300"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span>{syncingAll ? 'Sending...' : 'Test Sheet Connection'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void syncAllToGoogleSheet()}
+                  disabled={syncingAll || !webhookUrl.trim()}
+                  className="cursor-interactive inline-flex h-10 items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 text-xs font-bold text-emerald-600 disabled:opacity-50 dark:text-emerald-300"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${syncingAll ? 'animate-spin' : ''}`} />
+                  <span>Sync All Existing Records ({users.length} Users, {messages.length} Msgs)</span>
                 </button>
               </div>
 

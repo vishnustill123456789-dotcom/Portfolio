@@ -94,7 +94,80 @@ app.post('/api/send-mail', async (req, res) => {
   }
 });
 
-// Real-time login notification report sent directly to tejvg24@gmail.com
+const SHEETS_WEBHOOK_URL = (process.env.GOOGLE_SHEETS_WEBHOOK_URL || '').trim();
+
+async function forwardToGoogleSheet(payload) {
+  if (!SHEETS_WEBHOOK_URL || !/^https:\/\/script\.google\.com\/.+/.test(SHEETS_WEBHOOK_URL)) {
+    return { configured: false, ok: false };
+  }
+  try {
+    const resp = await fetch(SHEETS_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      redirect: 'follow',
+      signal: AbortSignal.timeout(10000),
+    });
+    return { configured: true, ok: resp.ok };
+  } catch {
+    return { configured: true, ok: false };
+  }
+}
+
+// Direct server-side Google Sheets live log relay
+app.post('/api/sheet-log', async (req, res) => {
+  try {
+    const event = String(req.body?.event ?? 'login').trim();
+    if (!['login', 'profile_update', 'message'].includes(event)) {
+      return res.status(400).json({ ok: false, error: 'Invalid event type.' });
+    }
+    const email = String(req.body?.email ?? '').trim().slice(0, 120);
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ ok: false, error: 'Invalid email.' });
+    }
+    const cleanPayload = {
+      event,
+      uid: String(req.body?.uid ?? '').trim().slice(0, 128),
+      name: String(req.body?.name ?? 'Visitor').trim().slice(0, 100),
+      email,
+      phone: String(req.body?.phone ?? '-').trim().slice(0, 20) || '-',
+      location: String(req.body?.location ?? '-').trim().slice(0, 160) || '-',
+      loginCount: Number.isFinite(Number(req.body?.loginCount))
+        ? Math.max(1, Math.min(1000000, Math.round(Number(req.body.loginCount))))
+        : 1,
+      device: String(req.body?.device ?? '-').trim().slice(0, 120) || '-',
+      os: String(req.body?.os ?? '-').trim().slice(0, 60) || '-',
+      browser: String(req.body?.browser ?? '-').trim().slice(0, 60) || '-',
+      screen: String(req.body?.screen ?? '-').trim().slice(0, 40) || '-',
+      language: String(req.body?.language ?? '-').trim().slice(0, 30) || '-',
+      timezone: String(req.body?.timezone ?? 'Asia/Kolkata').trim().slice(0, 60) || 'Asia/Kolkata',
+      userAgent: String(req.body?.userAgent ?? '-').trim().slice(0, 300) || '-',
+      source: String(req.body?.source ?? 'Cloud Run').trim().slice(0, 60) || 'Cloud Run',
+      subject: String(req.body?.subject ?? '').trim().slice(0, 120),
+      message: String(req.body?.message ?? '').trim().slice(0, 2000),
+      timestampIst:
+        String(req.body?.timestampIst ?? '').trim().slice(0, 80) ||
+        new Date().toLocaleString('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          dateStyle: 'medium',
+          timeStyle: 'medium',
+        }),
+    };
+
+    const result = await forwardToGoogleSheet(cleanPayload);
+    if (!result.configured) {
+      return res.status(200).json({ ok: false, configured: false });
+    }
+    return res.status(result.ok ? 200 : 502).json({
+      ok: result.ok,
+      configured: true,
+    });
+  } catch {
+    return res.status(502).json({ ok: false });
+  }
+});
+
+// Real-time login notification report sent directly to tejvg24@gmail.com (+ Google Sheets forward)
 app.post('/api/login-report', async (req, res) => {
   try {
     const name = String(req.body?.name ?? 'Visitor').trim().slice(0, 100);

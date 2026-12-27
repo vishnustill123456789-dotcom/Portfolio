@@ -29,6 +29,7 @@ import {
   Youtube,
 } from 'lucide-react';
 import { auth, db, handleFirestoreError, OperationType } from './lib/firebase';
+import { getClientDeviceDetails, sendToGoogleSheet } from './lib/sheetsSync';
 import { OWNER, PROJECTS, ProjectItem, SKILLS } from './data/portfolioData';
 import { GlassCursor } from './components/GlassCursor';
 import { IntroVideo } from './components/IntroVideo';
@@ -185,19 +186,22 @@ export default function App() {
           const isValidExisting =
             Number.isInteger(data.loginCount) &&
             data.loginCount >= 1 &&
+            data.loginCount <= 1000000 &&
             typeof data.firstLoginAt?.toMillis === 'function' &&
             typeof data.phone === 'string' &&
             typeof data.location === 'string';
 
+          let updatedLoginCount = 1;
           if (isValidExisting) {
+            updatedLoginCount = isNewSession
+              ? Math.min(1000000, data.loginCount + 1)
+              : data.loginCount;
             await updateDoc(ref, {
               displayName: finalName,
               phone: finalPhone,
               location: finalLocation,
               theme: nextTheme,
-              loginCount: isNewSession
-                ? Math.min(1000000, data.loginCount + 1)
-                : data.loginCount,
+              loginCount: updatedLoginCount,
               lastSeenAt: serverTimestamp(),
             });
           } else {
@@ -215,6 +219,53 @@ export default function App() {
               lastSeenAt: serverTimestamp(),
             });
           }
+
+          setProfileData({
+            displayName: finalName,
+            phone: finalPhone,
+            location: finalLocation,
+          });
+
+          if (isNewSession) {
+            sessionStorage.setItem(sessionKey, '1');
+            const info = getClientDeviceDetails();
+            await addDoc(collection(db, 'loginLogs'), {
+              ownerId: nextUser.uid,
+              displayName: finalName,
+              email,
+              phone: finalPhone,
+              location: finalLocation,
+              userAgent: info.ua,
+              loggedInAt: serverTimestamp(),
+            });
+
+            void sendToGoogleSheet({
+              event: 'login',
+              uid: nextUser.uid,
+              name: finalName,
+              email,
+              phone: finalPhone,
+              location: finalLocation,
+              loginCount: updatedLoginCount,
+              device: info.deviceSummary,
+              os: info.os,
+              browser: info.browser,
+              screen: info.screen,
+              language: info.language,
+              timezone: info.timezone,
+              userAgent: info.ua,
+              source: info.source,
+              timestampIst: info.timestampIst,
+            });
+
+            void sendLoginReportEmail({
+              name: finalName,
+              email,
+              phone: finalPhone,
+              location: finalLocation,
+              device: info.deviceSummary,
+            });
+          }
         } else {
           await setDoc(ref, {
             uid: nextUser.uid,
@@ -227,35 +278,53 @@ export default function App() {
             firstLoginAt: serverTimestamp(),
             lastSeenAt: serverTimestamp(),
           });
-        }
 
-        setProfileData({
-          displayName: finalName,
-          phone: finalPhone,
-          location: finalLocation,
-        });
-
-        if (isNewSession) {
-          sessionStorage.setItem(sessionKey, '1');
-          const ua = (navigator.userAgent || 'Browser').slice(0, 300);
-          await addDoc(collection(db, 'loginLogs'), {
-            ownerId: nextUser.uid,
+          setProfileData({
             displayName: finalName,
-            email,
             phone: finalPhone,
             location: finalLocation,
-            userAgent: ua,
-            loggedInAt: serverTimestamp(),
           });
 
-          // Send instant email login report to tejvg24@gmail.com
-          void sendLoginReportEmail({
-            name: finalName,
-            email,
-            phone: finalPhone,
-            location: finalLocation,
-            device: ua.slice(0, 120),
-          });
+          if (isNewSession) {
+            sessionStorage.setItem(sessionKey, '1');
+            const info = getClientDeviceDetails();
+            await addDoc(collection(db, 'loginLogs'), {
+              ownerId: nextUser.uid,
+              displayName: finalName,
+              email,
+              phone: finalPhone,
+              location: finalLocation,
+              userAgent: info.ua,
+              loggedInAt: serverTimestamp(),
+            });
+
+            void sendToGoogleSheet({
+              event: 'login',
+              uid: nextUser.uid,
+              name: finalName,
+              email,
+              phone: finalPhone,
+              location: finalLocation,
+              loginCount: 1,
+              device: info.deviceSummary,
+              os: info.os,
+              browser: info.browser,
+              screen: info.screen,
+              language: info.language,
+              timezone: info.timezone,
+              userAgent: info.ua,
+              source: info.source,
+              timestampIst: info.timestampIst,
+            });
+
+            void sendLoginReportEmail({
+              name: finalName,
+              email,
+              phone: finalPhone,
+              location: finalLocation,
+              device: info.deviceSummary,
+            });
+          }
         }
       } catch (err) {
         try {
@@ -296,6 +365,27 @@ export default function App() {
       lastSeenAt: serverTimestamp(),
     });
     setProfileData(vals);
+
+    if (user.email) {
+      const info = getClientDeviceDetails();
+      void sendToGoogleSheet({
+        event: 'profile_update',
+        uid: user.uid,
+        name: vals.displayName,
+        email: user.email,
+        phone: vals.phone,
+        location: vals.location,
+        device: info.deviceSummary,
+        os: info.os,
+        browser: info.browser,
+        screen: info.screen,
+        language: info.language,
+        timezone: info.timezone,
+        userAgent: info.ua,
+        source: info.source,
+        timestampIst: info.timestampIst,
+      });
+    }
   };
 
   const handleSignOut = async () => {

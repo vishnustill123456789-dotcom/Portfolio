@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import { Check, Mail, MapPin, Phone, Send, Trash2 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { getClientDeviceDetails, sendToGoogleSheet } from '../lib/sheetsSync';
 import { OWNER } from '../data/portfolioData';
 
 interface ContactMessageRecord {
@@ -122,6 +123,25 @@ export function ContactSection({
         message: cleanMessage,
         status: 'sent',
         createdAt: serverTimestamp(),
+      });
+
+      const info = getClientDeviceDetails();
+      void sendToGoogleSheet({
+        event: 'message',
+        uid: userId,
+        name: cleanName,
+        email: cleanEmail,
+        subject: cleanSubject,
+        message: cleanMessage,
+        device: info.deviceSummary,
+        os: info.os,
+        browser: info.browser,
+        screen: info.screen,
+        language: info.language,
+        timezone: info.timezone,
+        userAgent: info.ua,
+        source: info.source,
+        timestampIst: info.timestampIst,
       });
 
       // 2) Deliver real-time email via backend relay (with direct FormSubmit fallback on static hosts like GitHub Pages)
