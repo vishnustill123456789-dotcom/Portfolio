@@ -49,7 +49,7 @@ export const PROJECTS: ProjectItem[] = [
       'Real-time weather checking application displaying live temperature, humidity, wind speed, and 5-day forecast for Ghattu 509129 and cities worldwide.',
     details:
       'Engineered with instant location lookup, clean glassmorphic weather cards, real-time API caching for heavy concurrent usage, and resilient error states.',
-    image: `${import.meta.env.BASE_URL}images/weather-app.jpg',
+    image: `${import.meta.env.BASE_URL}images/weather-app.jpg`,
     tags: ['Live Weather API', 'Glass UI', 'Real-Time', 'Responsive'],
     highlights: [
       'Instant live weather lookup right inside this portfolio — try the live checker below.',
@@ -68,7 +68,7 @@ export const PROJECTS: ProjectItem[] = [
       'Fluid, responsive web interfaces combining 3D particle depth, frosted glassmorphism, adaptive light/dark palettes, and tactile micro-interactions.',
     details:
       'Every interface is architected to feel alive at 60fps across mobile, tablet, and desktop — turning static pages into memorable spatial experiences.',
-    image: `${import.meta.env.BASE_URL}images/realtime-web.jpg',
+    image: `${import.meta.env.BASE_URL}images/realtime-web.jpg`,
     tags: ['Glassmorphism', '3D Motion', 'Responsive UX', 'Tailwind v4'],
     highlights: [
       'Seamless dual-theme color engines switching cursor trails, shaders, and gradients.',
@@ -86,7 +86,7 @@ export const PROJECTS: ProjectItem[] = [
       'Breaking down complex UI, API, and state-sync challenges into reliable, clean, scalable frontend and backend architectures.',
     details:
       'Focused on algorithmic clarity, real-time error resilience, database security rules, and performance tuning so apps stay smooth as traffic grows.',
-    image: `${import.meta.env.BASE_URL}images/problem-solving.jpg',
+    image: `${import.meta.env.BASE_URL}images/problem-solving.jpg`,
     tags: ['Algorithms', 'Debugging', 'Architecture', 'Optimization'],
     highlights: [
       'Clean state decomposition preventing redundant re-renders and UI jank.',
@@ -104,7 +104,7 @@ export const PROJECTS: ProjectItem[] = [
       'End-to-end modern web development using React, TypeScript, HTML5, CSS3, Three.js WebGL shaders, Vite, and Node.js tooling.',
     details:
       'Building fast, SEO-friendly, modular web applications with code-splitting, strict typing, interactive 3D canvases, and clean deployment pipelines.',
-    image: `${import.meta.env.BASE_URL}images/frontend-craft.jpg',
+    image: `${import.meta.env.BASE_URL}images/frontend-craft.jpg`,
     tags: ['React 19', 'TypeScript', 'Three.js', 'Vite & Node.js'],
     highlights: [
       'Strict TypeScript + modular component architecture.',
@@ -122,7 +122,7 @@ export const PROJECTS: ProjectItem[] = [
       '3D-animated service website for Grameena Seva Kendra in Ghattu, Telangana with direct inquiry routing and instant one-tap phone integration.',
     details:
       'Designed specifically for local accessibility and mobile visitors seeking banking and citizen service information quickly.',
-    image: `${import.meta.env.BASE_URL}images/sparkle-3d.jpg',
+    image: `${import.meta.env.BASE_URL}images/sparkle-3d.jpg`,
     tags: ['Local Business', '3D CSS', 'Mobile-First', 'Direct Calling'],
     highlights: [
       'Instant one-tap contact via 7619397346.',
@@ -140,7 +140,7 @@ export const PROJECTS: ProjectItem[] = [
       'Interactive product showcase concept blending luminous lighting, scroll choreography, and YouTube digital creator branding.',
     details:
       'Inspired by sleek industrial design language, combining spatial depth with engaging motion storytelling.',
-    image: `${import.meta.env.BASE_URL}images/creator-studio.jpg',
+    image: `${import.meta.env.BASE_URL}images/creator-studio.jpg`,
     tags: ['Three.js', 'Scroll UX', 'YouTube Brand', 'WebGL'],
     highlights: [
       'Alternating glassmorphic showcase panels with smooth reveal timing.',
@@ -220,7 +220,7 @@ export const HIGHLIGHTS: HighlightCard[] = [
     title: '3D Sparkle Constellation',
     subtitle: 'Interactive GPU particle depth reacting to every cursor move',
     tag: '3D WebGL',
-    image: `${import.meta.env.BASE_URL}images/sparkle-3d.jpg',
+    image: `${import.meta.env.BASE_URL}images/sparkle-3d.jpg`,
     accent: 'from-sky-400/80 to-indigo-500/80',
   },
   {
@@ -228,7 +228,7 @@ export const HIGHLIGHTS: HighlightCard[] = [
     title: 'Live Weather Intelligence',
     subtitle: 'Real-time atmospheric checking built for Ghattu & worldwide',
     tag: 'Weather App',
-    image: `${import.meta.env.BASE_URL}images/weather-app.jpg',
+    image: `${import.meta.env.BASE_URL}images/weather-app.jpg`,
     accent: 'from-cyan-400/80 to-blue-600/80',
   },
   {
@@ -236,7 +236,7 @@ export const HIGHLIGHTS: HighlightCard[] = [
     title: 'Realtime Webdesign Craft',
     subtitle: 'Fluid glass layers, glowing depth & instant responsiveness',
     tag: 'UI / UX',
-    image: `${import.meta.env.BASE_URL}images/realtime-web.jpg',
+    image: `${import.meta.env.BASE_URL}images/realtime-web.jpg`,
     accent: 'from-fuchsia-400/80 to-violet-600/80',
   },
   {
@@ -244,7 +244,7 @@ export const HIGHLIGHTS: HighlightCard[] = [
     title: 'Problem Solving Mindset',
     subtitle: 'Turning complex technical hurdles into crisp simple systems',
     tag: 'Engineering',
-    image: `${import.meta.env.BASE_URL}images/problem-solving.jpg',
+    image: `${import.meta.env.BASE_URL}images/problem-solving.jpg`,
     accent: 'from-amber-400/80 to-teal-500/80',
   },
   {
@@ -252,7 +252,7 @@ export const HIGHLIGHTS: HighlightCard[] = [
     title: 'Modern Frontend Studio',
     subtitle: 'React, TypeScript, Tailwind & high-speed Vite architecture',
     tag: 'Frontend',
-    image: `${import.meta.env.BASE_URL}images/frontend-craft.jpg',
+    image: `${import.meta.env.BASE_URL}images/frontend-craft.jpg`,
     accent: 'from-rose-400/80 to-cyan-500/80',
   },
   {
@@ -260,7 +260,7 @@ export const HIGHLIGHTS: HighlightCard[] = [
     title: 'Digital Creator Journey',
     subtitle: 'YouTube content creation & Google Local Guide Level 3',
     tag: 'Creator',
-    image: `${import.meta.env.BASE_URL}images/creator-studio.jpg',
+    image: `${import.meta.env.BASE_URL}images/creator-studio.jpg`,
     accent: 'from-pink-500/80 to-indigo-500/80',
   },
 ];
