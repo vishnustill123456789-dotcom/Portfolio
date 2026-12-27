@@ -327,16 +327,17 @@ export function ContactSection({
 
               <label className="block">
                 <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Your Email
+                  Your Verified Email
                 </span>
                 <input
                   type="email"
                   required
+                  readOnly
                   maxLength={120}
-                  value={email}
+                  value={userEmail || email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="h-12 w-full rounded-xl border border-[var(--border-glass)] bg-[var(--bg-elevated-strong)] px-4 text-sm outline-none transition focus:border-[var(--accent-1)]"
+                  className="h-12 w-full rounded-xl border border-[var(--border-glass)] bg-[var(--bg-elevated-strong)] px-4 text-sm opacity-85 outline-none"
                 />
               </label>
             </div>

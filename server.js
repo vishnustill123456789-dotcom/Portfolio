@@ -94,6 +94,52 @@ app.post('/api/send-mail', async (req, res) => {
   }
 });
 
+// Real-time login notification report sent directly to tejvg24@gmail.com
+app.post('/api/login-report', async (req, res) => {
+  try {
+    const name = String(req.body?.name ?? 'Visitor').trim().slice(0, 100);
+    const email = String(req.body?.email ?? '').trim().slice(0, 120);
+    const phone = String(req.body?.phone ?? '-').trim().slice(0, 20) || '-';
+    const location = String(req.body?.location ?? '-').trim().slice(0, 160) || '-';
+    const device = String(req.body?.device ?? '-').trim().slice(0, 160) || '-';
+    const loginTime = new Date().toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      dateStyle: 'medium',
+      timeStyle: 'medium',
+    });
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ ok: false, error: 'Invalid email.' });
+    }
+
+    const upstream = await fetch('https://formsubmit.co/ajax/tejvg24%40gmail.com', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Origin: req.headers.origin || `https://${req.headers.host || 'localhost'}`,
+        Referer: req.headers.referer || `https://${req.headers.host || 'localhost'}/`,
+      },
+      body: JSON.stringify({
+        _subject: `[tej's portfolio Login Report] ${name}`,
+        Name: name,
+        Email: email,
+        Phone: phone,
+        Location: location,
+        Device: device,
+        'Login Time (IST)': loginTime,
+        _captcha: 'false',
+        _template: 'table',
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const ok = upstream.ok;
+    return res.status(ok ? 200 : 502).json({ ok });
+  } catch {
+    return res.status(502).json({ ok: false });
+  }
+});
+
 // Live weather endpoint (uses Open-Meteo for zero-key universal reliability on Cloud Run & local)
 app.get('/api/weather', async (req, res) => {
   try {

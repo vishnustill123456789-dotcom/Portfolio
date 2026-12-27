@@ -5,159 +5,75 @@
       "description": "Message sent by a signed-in visitor through the portfolio contact form.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the sender.",
-          "maxLength": 128
-        },
-        "senderName": {
-          "type": "string",
-          "description": "Sender display name.",
-          "maxLength": 80
-        },
-        "senderEmail": {
-          "type": "string",
-          "description": "Sender email address.",
-          "maxLength": 120
-        },
-        "subject": {
-          "type": "string",
-          "description": "Subject of the inquiry.",
-          "maxLength": 120
-        },
-        "message": {
-          "type": "string",
-          "description": "Body of the message.",
-          "maxLength": 2000
-        },
-        "status": {
-          "type": "string",
-          "description": "Delivery state.",
-          "enum": ["sent"]
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of creation."
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 80 },
+        "senderEmail": { "type": "string", "maxLength": 120 },
+        "subject": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["sent"] },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "senderName", "senderEmail", "subject", "message", "status", "createdAt"]
     },
     "UserProfile": {
       "title": "User Profile",
-      "description": "Private visitor profile, theme preference, and login counters.",
+      "description": "Private visitor profile, theme preference, optional phone/location, and login counters.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "description": "Matches document ID and auth UID.",
-          "maxLength": 128
-        },
-        "displayName": {
-          "type": "string",
-          "description": "User display name.",
-          "maxLength": 100
-        },
-        "email": {
-          "type": "string",
-          "description": "User email address (private).",
-          "maxLength": 120
-        },
-        "theme": {
-          "type": "string",
-          "description": "Preferred visual theme.",
-          "enum": ["dark", "light"]
-        },
-        "loginCount": {
-          "type": "integer",
-          "description": "Total number of logins for this user."
-        },
-        "firstLoginAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "First login server timestamp (immutable)."
-        },
-        "lastSeenAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Last visit server timestamp."
-        }
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "location": { "type": "string", "maxLength": 160 },
+        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "loginCount": { "type": "integer" },
+        "firstLoginAt": { "type": "string", "format": "date-time" },
+        "lastSeenAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["uid", "displayName", "email", "theme", "loginCount", "firstLoginAt", "lastSeenAt"]
+      "required": ["uid", "displayName", "email", "phone", "location", "theme", "loginCount", "firstLoginAt", "lastSeenAt"]
     },
     "LoginLog": {
       "title": "Login Log",
-      "description": "Immutable record of each user login event for admin Excel export.",
+      "description": "Immutable record of each user login event including phone/location for admin Excel & Sheets export.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the signed-in visitor.",
-          "maxLength": 128
-        },
-        "displayName": {
-          "type": "string",
-          "description": "Visitor display name.",
-          "maxLength": 100
-        },
-        "email": {
-          "type": "string",
-          "description": "Visitor email address (admin-only read).",
-          "maxLength": 120
-        },
-        "userAgent": {
-          "type": "string",
-          "description": "Browser/device summary string.",
-          "maxLength": 300
-        },
-        "loggedInAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of login."
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "location": { "type": "string", "maxLength": 160 },
+        "userAgent": { "type": "string", "maxLength": 300 },
+        "loggedInAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["ownerId", "displayName", "email", "userAgent", "loggedInAt"]
+      "required": ["ownerId", "displayName", "email", "phone", "location", "userAgent", "loggedInAt"]
+    },
+    "AdminConfig": {
+      "title": "Admin Config",
+      "description": "Owner-only integration config such as the Google Sheets Apps Script webhook URL.",
+      "type": "object",
+      "properties": {
+        "sheetsWebhookUrl": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sheetsWebhookUrl", "updatedAt"]
     },
     "HighlightLike": {
       "title": "Highlight Like",
       "description": "Individual user appreciation record for a highlight card, keyed by highlightId_uid.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the user who liked the highlight.",
-          "maxLength": 128
-        },
-        "highlightId": {
-          "type": "string",
-          "description": "Identifier of the highlight card.",
-          "maxLength": 64
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when liked."
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "highlightId": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "highlightId", "createdAt"]
     }
   },
   "firestore": {
-    "/contactMessages/{messageId}": {
-      "schema": "ContactMessage",
-      "description": "Contact messages sent to E Vishnu Teja Goud."
-    },
-    "/userProfiles/{userId}": {
-      "schema": "UserProfile",
-      "description": "Private visitor profile, theme preference, and login counts (admin can list for Excel export)."
-    },
-    "/loginLogs/{logId}": {
-      "schema": "LoginLog",
-      "description": "Immutable per-login audit entries (admin-only read for Excel export)."
-    },
-    "/highlightLikes/{likeId}": {
-      "schema": "HighlightLike",
-      "description": "Real-time per-user likes for My Highlights cards."
-    }
+    "/contactMessages/{messageId}": { "schema": "ContactMessage", "description": "Contact messages sent to E Vishnu Teja Goud." },
+    "/userProfiles/{userId}": { "schema": "UserProfile", "description": "Visitor profile with phone, location, and login counts." },
+    "/loginLogs/{logId}": { "schema": "LoginLog", "description": "Immutable per-login audit entries." },
+    "/adminConfig/{configId}": { "schema": "AdminConfig", "description": "Admin-only Google Sheets integration settings." },
+    "/highlightLikes/{likeId}": { "schema": "HighlightLike", "description": "Real-time per-user likes for My Highlights cards." }
   }
 }

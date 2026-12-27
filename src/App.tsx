@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import {
   addDoc,
@@ -21,8 +21,10 @@ import {
   MapPin,
   Menu,
   Moon,
+  Shield,
   Sparkles,
   Sun,
+  UserCircle,
   X,
   Youtube,
 } from 'lucide-react';
@@ -30,14 +32,18 @@ import { auth, db, handleFirestoreError, OperationType } from './lib/firebase';
 import { OWNER, PROJECTS, ProjectItem, SKILLS } from './data/portfolioData';
 import { GlassCursor } from './components/GlassCursor';
 import { IntroVideo } from './components/IntroVideo';
-import { LoginGate } from './components/LoginGate';
+import { LoginGate, LoginPreFill } from './components/LoginGate';
 import { Hero3D } from './components/Hero3D';
 import { LocationMap } from './components/LocationMap';
 import { WeatherWidget } from './components/WeatherWidget';
 import { HighlightsShuffle } from './components/HighlightsShuffle';
 import { ContactSection } from './components/ContactSection';
-import { AdminExcelPanel } from './components/AdminExcelPanel';
+import { AdminDashboardPage } from './components/AdminDashboardPage';
+import { ProfileModal } from './components/ProfileModal';
 import { Footer } from './components/Footer';
+
+const DRIVE_FOLDER_URL =
+  'https://drive.google.com/drive/folders/1c7vuLLgrADNNoTX1Isfw3yCqxU7eFrHJ';
 
 const SKILL_ICONS = {
   cloud: CloudSun,
@@ -51,9 +57,22 @@ export default function App() {
   const [showIntro, setShowIntro] = useState(true);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [view, setView] = useState<'portfolio' | 'admin'>('portfolio');
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileData, setProfileData] = useState({
+    displayName: '',
+    phone: '',
+    location: '',
+  });
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
+
+  const prefillRef = useRef<LoginPreFill>({
+    phone: '',
+    location: '',
+    mode: 'user',
+  });
 
   const isPortfolioAdmin =
     Boolean(user?.emailVerified) &&
@@ -75,18 +94,79 @@ export default function App() {
     }
   }, [theme]);
 
-  // Firebase Auth listener + record full login history & profile metrics
+  // Helper: send real-time login report email to tejvg24@gmail.com
+  const sendLoginReportEmail = async (payload: {
+    name: string;
+    email: string;
+    phone: string;
+    location: string;
+    device: string;
+  }) => {
+    try {
+      const res = await fetch('/api/login-report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        // Static host fallback (GitHub Pages)
+        await fetch('https://formsubmit.co/ajax/tejvg24%40gmail.com', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({
+            _subject: `[tej's portfolio Login Report] ${payload.name}`,
+            Name: payload.name,
+            Email: payload.email,
+            Phone: payload.phone || '-',
+            Location: payload.location || '-',
+            Device: payload.device || '-',
+            'Login Time (IST)': new Date().toLocaleString('en-IN', {
+              timeZone: 'Asia/Kolkata',
+              dateStyle: 'medium',
+              timeStyle: 'medium',
+            }),
+            _captcha: 'false',
+            _template: 'table',
+          }),
+        });
+      }
+    } catch {
+      // Never block user login on email notification
+    }
+  };
+
+  // Firebase Auth listener + record profile, phone/location, loginLogs & email report
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
-      if (!nextUser || !nextUser.email) return;
+      if (!nextUser || !nextUser.email) {
+        setView('portfolio');
+        return;
+      }
+
+      const isAdminUser =
+        Boolean(nextUser.emailVerified) &&
+        nextUser.email.toLowerCase() === OWNER.email.toLowerCase();
+
+      if (prefillRef.current.mode === 'admin' && isAdminUser) {
+        setView('admin');
+      }
 
       const sessionKey = `tejs_logged_${nextUser.uid}`;
       const isNewSession =
         typeof sessionStorage !== 'undefined' && !sessionStorage.getItem(sessionKey);
       const displayName = (nextUser.displayName || 'Guest Visitor').slice(0, 100);
       const email = nextUser.email.slice(0, 120);
+      const prePhone = prefillRef.current.phone.slice(0, 20);
+      const preLoc = prefillRef.current.location.slice(0, 160);
+
+      let finalPhone = prePhone;
+      let finalLocation = preLoc;
+      let finalName = displayName;
 
       const ref = doc(db, 'userProfiles', nextUser.uid);
       try {
@@ -98,20 +178,37 @@ export default function App() {
             savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'dark';
           setTheme(nextTheme);
 
-          if (typeof data.loginCount === 'number' && data.firstLoginAt) {
+          finalPhone = prePhone || String(data.phone ?? '').slice(0, 20);
+          finalLocation = preLoc || String(data.location ?? '').slice(0, 160);
+          finalName = String(data.displayName || displayName).slice(0, 100);
+
+          const isValidExisting =
+            Number.isInteger(data.loginCount) &&
+            data.loginCount >= 1 &&
+            typeof data.firstLoginAt?.toMillis === 'function' &&
+            typeof data.phone === 'string' &&
+            typeof data.location === 'string';
+
+          if (isValidExisting) {
             await updateDoc(ref, {
-              displayName,
+              displayName: finalName,
+              phone: finalPhone,
+              location: finalLocation,
               theme: nextTheme,
-              loginCount: isNewSession ? data.loginCount + 1 : data.loginCount,
+              loginCount: isNewSession
+                ? Math.min(1000000, data.loginCount + 1)
+                : data.loginCount,
               lastSeenAt: serverTimestamp(),
             });
           } else {
-            // Migrate legacy profile missing loginCount/firstLoginAt
+            // Migrate legacy profile missing phone/location/loginCount/firstLoginAt
             await deleteDoc(ref);
             await setDoc(ref, {
               uid: nextUser.uid,
-              displayName,
+              displayName: finalName,
               email,
+              phone: finalPhone,
+              location: finalLocation,
               theme: nextTheme,
               loginCount: 1,
               firstLoginAt: serverTimestamp(),
@@ -121,8 +218,10 @@ export default function App() {
         } else {
           await setDoc(ref, {
             uid: nextUser.uid,
-            displayName,
+            displayName: finalName,
             email,
+            phone: finalPhone,
+            location: finalLocation,
             theme: 'dark',
             loginCount: 1,
             firstLoginAt: serverTimestamp(),
@@ -130,21 +229,39 @@ export default function App() {
           });
         }
 
+        setProfileData({
+          displayName: finalName,
+          phone: finalPhone,
+          location: finalLocation,
+        });
+
         if (isNewSession) {
           sessionStorage.setItem(sessionKey, '1');
+          const ua = (navigator.userAgent || 'Browser').slice(0, 300);
           await addDoc(collection(db, 'loginLogs'), {
             ownerId: nextUser.uid,
-            displayName,
+            displayName: finalName,
             email,
-            userAgent: (navigator.userAgent || 'Browser').slice(0, 300),
+            phone: finalPhone,
+            location: finalLocation,
+            userAgent: ua,
             loggedInAt: serverTimestamp(),
+          });
+
+          // Send instant email login report to tejvg24@gmail.com
+          void sendLoginReportEmail({
+            name: finalName,
+            email,
+            phone: finalPhone,
+            location: finalLocation,
+            device: ua.slice(0, 120),
           });
         }
       } catch (err) {
         try {
           handleFirestoreError(err, OperationType.WRITE, `userProfiles/${nextUser.uid}`);
         } catch {
-          // Do not block UI if profile rules are updating
+          // Keep UI running smoothly
         }
       }
     });
@@ -155,22 +272,38 @@ export default function App() {
     const next: 'dark' | 'light' = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
     if (user) {
-      const ref = doc(db, 'userProfiles', user.uid);
       try {
-        await updateDoc(ref, {
+        await updateDoc(doc(db, 'userProfiles', user.uid), {
           theme: next,
           lastSeenAt: serverTimestamp(),
         });
       } catch {
-        // Silent preference sync fallback
+        // Silent fallback
       }
     }
+  };
+
+  const handleSaveProfile = async (vals: {
+    displayName: string;
+    phone: string;
+    location: string;
+  }) => {
+    if (!user) return;
+    await updateDoc(doc(db, 'userProfiles', user.uid), {
+      displayName: vals.displayName,
+      phone: vals.phone,
+      location: vals.location,
+      lastSeenAt: serverTimestamp(),
+    });
+    setProfileData(vals);
   };
 
   const handleSignOut = async () => {
     if (user && typeof sessionStorage !== 'undefined') {
       sessionStorage.removeItem(`tejs_logged_${user.uid}`);
     }
+    prefillRef.current = { phone: '', location: '', mode: 'user' };
+    setView('portfolio');
     await signOut(auth);
   };
 
@@ -181,13 +314,12 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen overflow-x-clip">
-      {/* Custom Glassy Transparent Cursor with theme-synced color tail */}
       <GlassCursor theme={theme} />
 
-      {/* Stage 1: Cinematic Animated Intro Video */}
+      {/* Stage 1: Cinematic Animated Intro Video with SFX */}
       {showIntro && <IntroVideo onComplete={() => setShowIntro(false)} />}
 
-      {/* Stage 2: Mandatory Google Account Login Gate */}
+      {/* Stage 2: Loading */}
       {!showIntro && !authReady && (
         <div className="flex min-h-screen items-center justify-center">
           <div className="glass-panel rounded-full px-6 py-3 text-xs font-bold tracking-wider">
@@ -196,18 +328,32 @@ export default function App() {
         </div>
       )}
 
+      {/* Stage 2: Separate User Login / Admin Login Portal */}
       {!showIntro && authReady && !user && (
         <LoginGate
           theme={theme}
           onToggleTheme={() => void toggleTheme()}
           onReplayIntro={() => setShowIntro(true)}
+          onBeforeSignIn={(p) => {
+            prefillRef.current = p;
+          }}
         />
       )}
 
-      {/* Stage 3: Full 3D Portfolio (shown after intro + Google Sign-In) */}
-      {!showIntro && authReady && user && (
+      {/* Stage 3A: Separate Full-Page Admin Dashboard (Owner Only) */}
+      {!showIntro && authReady && user && isPortfolioAdmin && view === 'admin' && (
+        <AdminDashboardPage
+          theme={theme}
+          driveFolderUrl={DRIVE_FOLDER_URL}
+          onToggleTheme={() => void toggleTheme()}
+          onBackToPortfolio={() => setView('portfolio')}
+          onSignOut={() => void handleSignOut()}
+        />
+      )}
+
+      {/* Stage 3B: Full 3D Portfolio */}
+      {!showIntro && authReady && user && !(isPortfolioAdmin && view === 'admin') && (
         <>
-          {/* Floating Glass Navbar */}
           <header className="fixed left-0 right-0 top-4 z-40 px-4">
             <nav className="glass-panel mx-auto flex h-16 w-full max-w-[1180px] items-center justify-between gap-4 rounded-2xl px-4 sm:px-6">
               <a
@@ -218,7 +364,7 @@ export default function App() {
                 <span className="h-2 w-2 rounded-full bg-[var(--accent-1)] shadow-[0_0_12px_var(--accent-1)]" />
               </a>
 
-              <div className="hidden items-center gap-6 text-xs font-bold text-[var(--text-muted)] lg:flex">
+              <div className="hidden items-center gap-5 text-xs font-bold text-[var(--text-muted)] lg:flex">
                 <a href="#home" className="cursor-interactive transition hover:text-[var(--text-main)]">
                   Home
                 </a>
@@ -240,6 +386,27 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-2">
+                {isPortfolioAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setView('admin')}
+                    className="cursor-interactive inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-sky-600 px-3 text-[11px] font-extrabold text-white shadow-md transition hover:brightness-110"
+                  >
+                    <Shield className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Admin Page</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen(true)}
+                  aria-label="Edit Profile"
+                  title="Update Phone / Location"
+                  className="cursor-interactive flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-glass)] bg-[var(--bg-elevated-strong)] transition hover:border-sky-400"
+                >
+                  <UserCircle className="h-4 w-4 text-sky-400" />
+                </button>
+
                 <button
                   type="button"
                   onClick={() => void toggleTheme()}
@@ -274,7 +441,6 @@ export default function App() {
               </div>
             </nav>
 
-            {/* Mobile dropdown */}
             {menuOpen && (
               <div className="glass-panel mx-auto mt-2 flex max-w-[1180px] flex-col gap-1 rounded-2xl p-3 lg:hidden">
                 {[
@@ -294,6 +460,19 @@ export default function App() {
                     {label}
                   </a>
                 ))}
+                {isPortfolioAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setView('admin');
+                    }}
+                    className="cursor-interactive flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-emerald-400"
+                  >
+                    <Shield className="h-4 w-4" />
+                    <span>Open Admin Dashboard</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => void handleSignOut()}
@@ -307,14 +486,12 @@ export default function App() {
           </header>
 
           <main>
-            {/* 3D Sparkle Particle Hero Section (No Personal Photo) */}
             <Hero3D
               theme={theme}
-              userName={user.displayName}
+              userName={profileData.displayName || user.displayName}
               onReplayIntro={() => setShowIntro(true)}
             />
 
-            {/* Info & Real Google Map Section Below Hero */}
             <section id="about" className="relative py-24">
               <div className="mx-auto w-[min(1180px,calc(100%-36px))]">
                 <div className="mx-auto mb-14 max-w-2xl text-center">
@@ -394,17 +571,14 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Live Weather Preview Card right next to Ghattu Location */}
                     <WeatherWidget />
                   </div>
 
-                  {/* Real Interactive Google Map for Ghattu, 509129 */}
                   <LocationMap />
                 </div>
               </div>
             </section>
 
-            {/* Skills Section */}
             <section id="skills" className="relative py-20">
               <div className="mx-auto w-[min(1180px,calc(100%-36px))]">
                 <div className="mx-auto mb-12 max-w-2xl text-center">
@@ -447,7 +621,6 @@ export default function App() {
               </div>
             </section>
 
-            {/* Projects Section */}
             <section id="projects" className="relative py-24">
               <div className="mx-auto w-[min(1180px,calc(100%-36px))]">
                 <div className="mx-auto mb-10 max-w-2xl text-center">
@@ -459,7 +632,6 @@ export default function App() {
                   </h2>
                 </div>
 
-                {/* Filter buttons */}
                 <div className="mb-10 flex flex-wrap justify-center gap-2">
                   {[
                     ['all', 'All Projects'],
@@ -540,25 +712,29 @@ export default function App() {
               </div>
             </section>
 
-            {/* My Highlights Shuffle Glass Cards Section */}
             <HighlightsShuffle userId={user.uid} />
 
-            {/* Contact Section with 3D Message Sent Button */}
             <ContactSection
               userId={user.uid}
-              userName={user.displayName}
+              userName={profileData.displayName || user.displayName}
               userEmail={user.email}
               emailVerified={user.emailVerified}
             />
           </main>
 
-          {/* Pure Black Footer with White Text & Animated Social Logos */}
           <Footer />
 
-          {/* Owner-only Live Visitors & Messages Excel Export Center */}
-          {isPortfolioAdmin && <AdminExcelPanel />}
+          {profileOpen && (
+            <ProfileModal
+              displayName={profileData.displayName || user.displayName || 'Visitor'}
+              email={user.email || ''}
+              phone={profileData.phone}
+              location={profileData.location}
+              onSave={handleSaveProfile}
+              onClose={() => setProfileOpen(false)}
+            />
+          )}
 
-          {/* Project Detail Modal */}
           {selectedProject && (
             <div
               className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-md"
