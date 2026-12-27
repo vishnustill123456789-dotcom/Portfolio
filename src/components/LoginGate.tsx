@@ -125,7 +125,7 @@ export function LoginGate({
         cred.user.email?.toLowerCase() !== OWNER.email.toLowerCase()
       ) {
         setErrorMsg(
-          `Admin access is granted only to the verified owner account (${OWNER.email}). You are signed in as a visitor.`,
+          'Access denied. This Google account does not have admin privileges. You are signed in as a visitor.',
         );
       }
     } catch (err: unknown) {
@@ -308,9 +308,8 @@ export function LoginGate({
               Owner Admin Portal (Protected)
             </p>
             <p className="mt-1 text-[var(--text-muted)]">
-              For security, admin access uses verified Google Sign-In for{' '}
-              <strong className="text-[var(--text-main)]">{OWNER.email}</strong> instead
-              of hardcoded passwords in source code. Signing in opens your separate{' '}
+              Access is restricted strictly to the authorized owner Google account.
+              Signing in with an authorized account opens the separate{' '}
               <strong>Admin Dashboard &amp; Excel / Google Sheets Center</strong>.
             </p>
           </div>
