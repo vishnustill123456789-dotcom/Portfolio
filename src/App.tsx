@@ -784,17 +784,31 @@ export default function App() {
                           ))}
                         </div>
 
-                        <button
-                          type="button"
-                          className="cursor-interactive mt-5 inline-flex items-center gap-2 text-xs font-extrabold text-[var(--accent-1)] transition group-hover:translate-x-1"
-                        >
-                          <span>
-                            {project.interactiveWeather
-                              ? 'Open Live Weather & Details'
-                              : 'View Project Details'}
-                          </span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                          <button
+                            type="button"
+                            className="cursor-interactive inline-flex items-center gap-2 text-xs font-extrabold text-[var(--accent-1)] transition group-hover:translate-x-1"
+                          >
+                            <span>
+                              {project.interactiveWeather
+                                ? 'Live Preview & Details'
+                                : 'View Project Details'}
+                            </span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                          {project.liveUrl && (
+                            <a
+                              href={project.liveUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="cursor-interactive inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-md transition hover:brightness-110"
+                            >
+                              <span>Open Live App</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
                       </div>
                     </article>
                   ))}
@@ -879,13 +893,28 @@ export default function App() {
                 )}
 
                 <div className="mt-6 flex flex-wrap gap-3">
+                  {selectedProject.liveUrl && (
+                    <a
+                      href={selectedProject.liveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="cursor-interactive inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 text-xs font-bold text-white shadow-lg transition hover:brightness-110"
+                    >
+                      <span>Launch Live App</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
                   <a
                     href="#contact"
                     onClick={() => setSelectedProject(null)}
-                    className="cursor-interactive inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[var(--accent-1)] to-[var(--accent-2)] px-4 text-xs font-bold text-white"
+                    className={`cursor-interactive inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl px-4 text-xs font-bold ${
+                      selectedProject.liveUrl
+                        ? 'glass-panel text-[var(--text-main)]'
+                        : 'bg-gradient-to-r from-[var(--accent-1)] to-[var(--accent-2)] text-white'
+                    }`}
                   >
                     <span>Discuss This Project</span>
-                    <ExternalLink className="h-3.5 w-3.5" />
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </a>
                   <button
                     type="button"

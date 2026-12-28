@@ -37,6 +37,7 @@ export interface ProjectItem {
   tags: string[];
   highlights: string[];
   interactiveWeather?: boolean;
+  liveUrl?: string;
 }
 
 export const PROJECTS: ProjectItem[] = [
@@ -44,20 +45,21 @@ export const PROJECTS: ProjectItem[] = [
     id: 'weather-checking-app',
     title: 'Weather Checking App',
     category: 'weather',
-    categoryLabel: 'Live Utility',
+    categoryLabel: 'Live App',
     summary:
       'Real-time weather checking application displaying live temperature, humidity, wind speed, and 5-day forecast for Ghattu 509129 and cities worldwide.',
     details:
-      'Engineered with instant location lookup, clean glassmorphic weather cards, real-time API caching for heavy concurrent usage, and resilient error states.',
+      'Engineered with instant location lookup, clean glassmorphic weather cards, real-time API caching for heavy concurrent usage, and resilient error states. Launch the full standalone app directly via the link below.',
     image: `${import.meta.env.BASE_URL}images/weather-app.jpg`,
     tags: ['Live Weather API', 'Glass UI', 'Real-Time', 'Responsive'],
     highlights: [
-      'Instant live weather lookup right inside this portfolio — try the live checker below.',
+      'Full standalone app live on GitHub Pages — click "Launch Live App" below.',
+      'Instant live weather lookup right inside this portfolio too.',
       'Auto-defaults to Ghattu, Telangana 509129 with global city search.',
-      'Shows temperature, feels-like, humidity, wind speed, and 5-day outlook.',
-      'Server-cached responses keep performance blazing fast for many users.',
+      'Shows temperature, feels-like, humidity, wind speed, and forecast.',
     ],
     interactiveWeather: true,
+    liveUrl: 'https://vishnustill123456789-dotcom.github.io/tejs-weather-app/',
   },
   {
     id: 'realtime-webdesigns',
